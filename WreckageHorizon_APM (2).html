@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>أفق الحطام | Wreckage Horizon</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&amp;family=Orbitron:wght@500;700;900&amp;display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #030712;
+      color: #f8fafc;
+      font-family: 'Cairo', sans-serif;
+    }
+    .font-sci { font-family: 'Orbitron', sans-serif; }
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      cursor: none;
+    }
+    #game-container.cursor-visible { cursor: default; }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.45);
+    }
+    #reticle {
+      position: fixed;
+      width: 44px;
+      height: 44px;
+      margin-left: -22px;
+      margin-top: -22px;
+      pointer-events: none;
+      z-index: 20;
+      border: 2px solid rgba(56, 189, 248, 0.85);
+      border-radius: 50%;
+      transition: transform 0.08s ease, border-color 0.1s ease;
+    }
+    #reticle::after {
+      content: '';
+      position: absolute;
+      inset: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+    }
+    #reticle.locked {
+      border-color: #f43f5e;
+      transform: scale(1.2) rotate(45deg);
+    }
+    #reticle.locked::after { background: #f43f5e; }
+    #toast-container {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    #overheat-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      background: radial-gradient(circle, transparent 45%, rgba(244, 63, 94, 0.55) 100%);
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    @keyframes apmPulse {
+      0%, 100% { filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.75)); transform: scale(1); }
+      50% { filter: drop-shadow(0 0 36px rgba(192, 132, 252, 0.95)); transform: scale(1.04); }
+    }
+    .apm-logo-anim { animation: apmPulse 2s ease-in-out infinite; }
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at center, #0f172a 0%, #020617 75%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #loading-screen.fade-out { opacity: 0; visibility: hidden; pointer-events: none; }
+  </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.pointer-events-auto{pointer-events:auto}.fixed{position:fixed}.inset-0{inset:0px}.inset-x-4{left:1rem;right:1rem}.bottom-24{bottom:6rem}.bottom-32{bottom:8rem}.bottom-5{bottom:1.25rem}.left-1\/2{left:50%}.left-5{left:1.25rem}.right-5{right:1.25rem}.top-20{top:5rem}.top-4{top:1rem}.z-20{z-index:20}.z-30{z-index:30}.z-50{z-index:50}.mb-1{margin-bottom:0.25rem}.mb-1\.5{margin-bottom:0.375rem}.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.mt-8{margin-top:2rem}.block{display:block}.flex{display:flex}.grid{display:grid}.hidden{display:none}.h-2{height:0.5rem}.h-2\.5{height:0.625rem}.h-3{height:0.75rem}.h-full{height:100%}.w-64{width:16rem}.w-\[90vw\]{width:90vw}.w-full{width:100%}.max-w-2xl{max-width:42rem}.max-w-md{max-width:28rem}.max-w-sm{max-width:24rem}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.transform{transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.flex-col{flex-direction:column}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-2{gap:0.5rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.space-y-6 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.whitespace-nowrap{white-space:nowrap}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-2{border-width:2px}.border-cyan-300\/70{border-color:rgb(103 232 249 / 0.7)}.border-cyan-400{--tw-border-opacity:1;border-color:rgb(34 211 238 / var(--tw-border-opacity, 1))}.border-cyan-400\/40{border-color:rgb(34 211 238 / 0.4)}.border-cyan-400\/70{border-color:rgb(34 211 238 / 0.7)}.border-cyan-500\/30{border-color:rgb(6 182 212 / 0.3)}.border-rose-500\/40{border-color:rgb(244 63 94 / 0.4)}.border-rose-500\/50{border-color:rgb(244 63 94 / 0.5)}.border-slate-600{--tw-border-opacity:1;border-color:rgb(71 85 105 / var(--tw-border-opacity, 1))}.border-emerald-400{--tw-border-opacity:1;border-color:rgb(52 211 153 / var(--tw-border-opacity, 1))}.bg-cyan-500{--tw-bg-opacity:1;background-color:rgb(6 182 212 / var(--tw-bg-opacity, 1))}.bg-cyan-500\/15{background-color:rgb(6 182 212 / 0.15)}.bg-cyan-500\/20{background-color:rgb(6 182 212 / 0.2)}.bg-cyan-500\/25{background-color:rgb(6 182 212 / 0.25)}.bg-slate-800{--tw-bg-opacity:1;background-color:rgb(30 41 59 / var(--tw-bg-opacity, 1))}.bg-slate-800\/60{background-color:rgb(30 41 59 / 0.6)}.bg-slate-800\/90{background-color:rgb(30 41 59 / 0.9)}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.bg-slate-900\/70{background-color:rgb(15 23 42 / 0.7)}.bg-slate-950\/70{background-color:rgb(2 6 23 / 0.7)}.bg-slate-950\/75{background-color:rgb(2 6 23 / 0.75)}.bg-slate-950\/80{background-color:rgb(2 6 23 / 0.8)}.bg-slate-950\/85{background-color:rgb(2 6 23 / 0.85)}.bg-emerald-950\/90{background-color:rgb(2 44 34 / 0.9)}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.from-amber-400{--tw-gradient-from:#fbbf24 var(--tw-gradient-from-position);--tw-gradient-to:rgb(251 191 36 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-cyan-300{--tw-gradient-from:#67e8f9 var(--tw-gradient-from-position);--tw-gradient-to:rgb(103 232 249 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-cyan-400{--tw-gradient-from:#22d3ee var(--tw-gradient-from-position);--tw-gradient-to:rgb(34 211 238 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-cyan-500{--tw-gradient-from:#06b6d4 var(--tw-gradient-from-position);--tw-gradient-to:rgb(6 182 212 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-rose-500{--tw-gradient-from:#f43f5e var(--tw-gradient-from-position);--tw-gradient-to:rgb(244 63 94 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-indigo-400{--tw-gradient-to:rgb(129 140 248 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #818cf8 var(--tw-gradient-via-position), var(--tw-gradient-to)}.via-orange-500{--tw-gradient-to:rgb(249 115 22 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #f97316 var(--tw-gradient-via-position), var(--tw-gradient-to)}.via-sky-200{--tw-gradient-to:rgb(186 230 253 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #bae6fd var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-blue-600{--tw-gradient-to:#2563eb var(--tw-gradient-to-position)}.to-emerald-400{--tw-gradient-to:#34d399 var(--tw-gradient-to-position)}.to-orange-500{--tw-gradient-to:#f97316 var(--tw-gradient-to-position)}.to-purple-500{--tw-gradient-to:#a855f7 var(--tw-gradient-to-position)}.to-rose-400{--tw-gradient-to:#fb7185 var(--tw-gradient-to-position)}.to-rose-500{--tw-gradient-to:#f43f5e var(--tw-gradient-to-position)}.bg-clip-text{-webkit-background-clip:text;background-clip:text}.p-1\.5{padding:0.375rem}.p-3{padding:0.75rem}.p-4{padding:1rem}.p-6{padding:1.5rem}.p-8{padding:2rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.text-center{text-align:center}.text-2xl{font-size:1.5rem;line-height:2rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-\[11px\]{font-size:11px}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-black{font-weight:900}.font-bold{font-weight:700}.leading-relaxed{line-height:1.625}.tracking-\[0\.35em\]{letter-spacing:0.35em}.tracking-tight{letter-spacing:-0.025em}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.text-cyan-200{--tw-text-opacity:1;color:rgb(165 243 252 / var(--tw-text-opacity, 1))}.text-cyan-300{--tw-text-opacity:1;color:rgb(103 232 249 / var(--tw-text-opacity, 1))}.text-cyan-400{--tw-text-opacity:1;color:rgb(34 211 238 / var(--tw-text-opacity, 1))}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}.text-rose-300{--tw-text-opacity:1;color:rgb(253 164 175 / var(--tw-text-opacity, 1))}.text-rose-400{--tw-text-opacity:1;color:rgb(251 113 133 / var(--tw-text-opacity, 1))}.text-slate-300{--tw-text-opacity:1;color:rgb(203 213 225 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.text-slate-950{--tw-text-opacity:1;color:rgb(2 6 23 / var(--tw-text-opacity, 1))}.text-transparent{color:transparent}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-emerald-200{--tw-text-opacity:1;color:rgb(167 243 208 / var(--tw-text-opacity, 1))}.shadow-\[0_0_20px_rgba\(34\2c 211\2c 238\2c 0\.2\)\]{--tw-shadow:0 0 20px rgba(34,211,238,0.2);--tw-shadow-colored:0 0 20px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_0_25px_rgba\(34\2c 211\2c 238\2c 0\.35\)\]{--tw-shadow:0 0 25px rgba(34,211,238,0.35);--tw-shadow-colored:0 0 25px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-cyan-500\/30{--tw-shadow-color:rgb(6 182 212 / 0.3);--tw-shadow:var(--tw-shadow-colored)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur{--tw-backdrop-blur:blur(8px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-100{transition-duration:100ms}.duration-150{transition-duration:150ms}.hover\:border-cyan-300:hover{--tw-border-opacity:1;border-color:rgb(103 232 249 / var(--tw-border-opacity, 1))}.hover\:bg-cyan-400:hover{--tw-bg-opacity:1;background-color:rgb(34 211 238 / var(--tw-bg-opacity, 1))}.hover\:bg-cyan-500\/25:hover{background-color:rgb(6 182 212 / 0.25)}.hover\:bg-slate-700:hover{--tw-bg-opacity:1;background-color:rgb(51 65 85 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-700\/60:hover{background-color:rgb(51 65 85 / 0.6)}.hover\:from-cyan-400:hover{--tw-gradient-from:#22d3ee var(--tw-gradient-from-position);--tw-gradient-to:rgb(34 211 238 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:to-blue-500:hover{--tw-gradient-to:#3b82f6 var(--tw-gradient-to-position)}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}@media (min-width: 640px){.sm\:w-72{width:18rem}.sm\:w-80{width:20rem}.sm\:p-8{padding:2rem}.sm\:text-5xl{font-size:3rem;line-height:1}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}}</style></head>
+<body>
+  <!-- APM CINEMATIC LOADING SCREEN -->
+  <div id="loading-screen" class="fade-out">
+    <div class="apm-logo-anim flex flex-col items-center gap-4">
+      <svg width="130" height="130" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="60,8 108,34 108,86 60,112 12,86 12,34" stroke="url(#apmGrad)" stroke-width="4" fill="rgba(15,23,42,0.85)"></polygon>
+        <polygon points="60,18 98,39 98,81 60,102 22,81 22,39" stroke="rgba(56,189,248,0.35)" stroke-width="1.5" fill="none"></polygon>
+        <text x="60" y="70" text-anchor="middle" fill="url(#apmGrad)" font-family="Orbitron, sans-serif" font-weight="900" font-size="30" letter-spacing="2">APM</text>
+        <defs>
+          <linearGradient id="apmGrad" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#38bdf8"></stop>
+            <stop offset="50%" stop-color="#818cf8"></stop>
+            <stop offset="100%" stop-color="#f43f5e"></stop>
+          </linearGradient>
+        </defs>
+      </svg>
+      <div class="text-center">
+        <div class="font-sci text-sm tracking-[0.35em] text-cyan-300 font-bold">APM STUDIOS</div>
+        <div class="text-xs text-slate-400 mt-1">WRECKAGE HORIZON ENGINE</div>
+      </div>
+    </div>
+    <div class="w-64 sm:w-80 mt-8">
+      <div class="flex justify-between text-xs font-sci text-slate-300 mb-1.5">
+        <span id="load-status">READY FOR LAUNCH</span>
+        <span id="load-pct">100%</span>
+      </div>
+      <div class="w-full h-2 rounded-full bg-slate-800/90 overflow-hidden border border-cyan-500/30">
+        <div id="load-bar" class="h-full bg-gradient-to-r from-cyan-400 via-indigo-400 to-rose-500 transition-all duration-150" style="width: 100%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="game-container" class="cursor-visible"><canvas width="1366" height="633" style="display: block; width: 1366px; height: 633px;"></canvas></div>
+  <div id="overheat-flash"></div>
+  <div id="reticle" class="hidden" style="left: 736px; top: 518px;"></div>
+  <div id="toast-container"><div class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-xl backdrop-blur bg-emerald-950/90 border border-emerald-400 text-emerald-200">تم تحميل نموذج اللعبة: WreckageHorizon_APM.html</div><div class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-xl backdrop-blur bg-emerald-950/90 border border-emerald-400 text-emerald-200">تم تحميل نموذج اللعبة: WreckageHorizon_APM.html</div></div>
+
+  <!-- START OVERLAY -->
+  <div id="start-overlay" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-2xl w-full text-center space-y-6">
+      <div class="flex items-center justify-between">
+        <span class="px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-bold">3D SPACE &amp; PLANETS</span>
+        <button id="btn-lang" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold">EN</button>
+      </div>
+      <div>
+        <h1 id="title-text" class="text-3xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-cyan-300 via-sky-200 to-rose-400 bg-clip-text text-transparent">أفق الحطام</h1>
+        <p id="subtitle-text" class="text-slate-300 mt-2 text-sm sm:text-base">استكشف الفضاء، اهبط على الكواكب الثلاثة، اهزم زعماءها وأسقط أسلحتهم، ثم واجه الزعيم الأخير الضخم!</p>
+      </div>
+      <div class="grid grid-cols-3 gap-3" id="ship-selector">
+        <button data-ship="vanguard" class="ship-btn p-3 rounded-2xl border-2 hover:bg-cyan-500/25 transition border-slate-600">
+          <div class="font-bold text-cyan-300 text-sm">الطليعة</div>
+          <div class="text-[11px] text-slate-300 mt-1">متوازنة</div>
+        </button>
+        <button data-ship="interceptor" class="ship-btn p-3 rounded-2xl border border-slate-600 bg-slate-800/60 hover:bg-slate-700/60 transition border-cyan-400 bg-cyan-500/15">
+          <div class="font-bold text-emerald-300 text-sm">المعترضة</div>
+          <div class="text-[11px] text-slate-300 mt-1">سريعة</div>
+        </button>
+        <button data-ship="dreadnought" class="ship-btn p-3 rounded-2xl border border-slate-600 bg-slate-800/60 hover:bg-slate-700/60 transition">
+          <div class="font-bold text-amber-300 text-sm">المدمرة</div>
+          <div class="text-[11px] text-slate-300 mt-1">درع قوي</div>
+        </button>
+      </div>
+      <div class="text-xs text-slate-400 leading-relaxed">
+        <span class="text-cyan-300 font-bold">W/S</span> أمام/خلف · <span class="text-cyan-300 font-bold">A/Q</span> أعلى/أسفل · <span class="text-cyan-300 font-bold">D / الأسهم</span> دوران وحركة · <span class="text-cyan-300 font-bold">الفأرة</span> تصويب · <span class="text-cyan-300 font-bold">Space / E</span> هبوط / التقاط / إقلاع · <span class="text-cyan-300 font-bold">Shift</span> تسريع · <span class="text-cyan-300 font-bold">R</span> تبريد
+      </div>
+      <button id="btn-start" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 font-black text-lg shadow-lg shadow-cyan-500/30 transition transform active:scale-95">
+        انطلاق إلى الفضاء
+      </button>
+      <button id="btn-download-app" class="w-full py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-cyan-400/40 text-cyan-200 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition">
+        ⬇ تحميل نموذج اللعبة (للتشغيل المستقل بدون متصفح إنترنت)
+      </button>
+      <div class="text-[11px] text-slate-500">
+        تطوير ونشر: <span class="text-cyan-400 font-sci font-bold">APM</span> · لتشغيلها كبرنامج .EXE مستقل يمكنك تغليف الملف المحمّل بأداة <span class="text-slate-300">Electron</span> أو <span class="text-slate-300">WebView2</span>.
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER OVERLAY -->
+  <div id="gameover-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl p-8 max-w-md w-full text-center space-y-5 border-rose-500/40">
+      <h2 class="text-3xl font-black text-rose-400">تحطمت السفينة</h2>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="p-3 rounded-2xl bg-slate-900/70">
+          <div class="text-xs text-slate-400">الموجة</div>
+          <div id="go-wave" class="text-2xl font-sci font-bold text-cyan-300">1</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-900/70">
+          <div class="text-xs text-slate-400">النقاط</div>
+          <div id="go-score" class="text-2xl font-sci font-bold text-amber-300">0</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="w-full py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 font-black text-lg">إعادة المحاولة</button>
+    </div>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div id="pause-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl p-8 max-w-sm w-full text-center space-y-4">
+      <h2 class="text-2xl font-black text-cyan-300">إيقاف مؤقت</h2>
+      <button id="btn-resume" class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 font-bold text-slate-950">متابعة</button>
+    </div>
+  </div>
+
+  <!-- TOP HUD -->
+  <div id="hud-top" class="hidden fixed top-4 inset-x-4 z-20 flex items-start justify-between pointer-events-none gap-2">
+    <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-4 text-xs sm:text-sm">
+      <div><span class="text-slate-400">الوضع:</span> <span id="hud-mode" class="font-bold text-cyan-300">الفضاء</span></div>
+      <div><span class="text-slate-400">الموجة:</span> <span id="hud-wave" class="font-sci font-bold text-white">1</span></div>
+      <div><span class="text-slate-400">النقاط:</span> <span id="hud-score" class="font-sci font-bold text-amber-300">0</span></div>
+      <div><span class="text-slate-400">الكواكب:</span> <span id="hud-planets" class="font-sci font-bold text-emerald-300">0/3</span></div>
+    </div>
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-mute" class="glass-panel px-3 py-2 rounded-xl text-xs font-bold hover:border-cyan-300">🔊</button>
+      <button id="btn-pause" class="glass-panel px-3 py-2 rounded-xl text-xs font-bold hover:border-cyan-300">⏸</button>
+    </div>
+  </div>
+
+  <!-- BOSS HUD -->
+  <div id="boss-hud" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-20 w-[90vw] max-w-md pointer-events-none">
+    <div class="glass-panel rounded-2xl p-3 border-rose-500/50">
+      <div class="flex justify-between text-xs font-bold mb-1">
+        <span id="boss-name-label" class="text-rose-300">زعيم</span>
+        <span id="boss-hp-text" class="font-sci text-white">100%</span>
+      </div>
+      <div class="w-full h-3 rounded-full bg-slate-900 overflow-hidden">
+        <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-rose-500 via-orange-500 to-purple-500 transition-all duration-100" style="width:100%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERACTION PROMPT -->
+  <div id="interact-prompt" class="hidden fixed bottom-32 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+    <div class="glass-panel rounded-2xl px-5 py-2.5 flex items-center gap-3 border-cyan-400/70 shadow-[0_0_25px_rgba(34,211,238,0.35)]">
+      <kbd class="px-2.5 py-1 rounded-lg bg-cyan-500/25 border border-cyan-300/70 text-cyan-200 font-sci font-black text-xs sm:text-sm">Space / E</kbd>
+      <span id="interact-prompt-text" class="text-xs sm:text-sm font-bold text-white whitespace-nowrap"></span>
+    </div>
+  </div>
+
+  <!-- WEAPON HUD (PLANET MODE) -->
+  <div id="weapon-hud" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-25 flex gap-2"></div>
+
+  <!-- BOTTOM HUD -->
+  <div id="hud-bottom" class="hidden fixed bottom-5 right-5 z-20 w-64 sm:w-72 glass-panel rounded-2xl p-3 space-y-2.5 pointer-events-none">
+    <div>
+      <div class="flex justify-between text-xs font-bold mb-1">
+        <span class="text-cyan-300">الدرع</span>
+        <span id="hud-hp-text" class="font-sci">100%</span>
+      </div>
+      <div class="w-full h-2.5 rounded-full bg-slate-900 overflow-hidden">
+        <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-100" style="width:100%"></div>
+      </div>
+    </div>
+    <div>
+      <div class="flex justify-between text-xs font-bold mb-1">
+        <span class="text-rose-300">الحرارة (R تبريد)</span>
+        <span id="hud-heat-text" class="font-sci">0%</span>
+      </div>
+      <div class="w-full h-2.5 rounded-full bg-slate-900 overflow-hidden">
+        <div id="hud-heat-bar" class="h-full bg-gradient-to-r from-amber-400 to-rose-500 transition-all duration-100" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MINIMAP / RADAR -->
+  <div id="minimap-box" class="hidden fixed bottom-5 left-5 z-25 pointer-events-none glass-panel rounded-full p-1.5 border-cyan-400/40 shadow-[0_0_20px_rgba(34,211,238,0.2)]">
+    <canvas id="minimap-canvas" width="136" height="136" class="rounded-full block bg-slate-950/85"></canvas>
+  </div>
+
+  <script>
+    // 1. LOCALIZATION
+    let currentLang = "ar";
+    const I18N = {
+      ar: {
+        modeSpace: "الفضاء",
+        modePlanet: "على الكوكب",
+        promptLand: "اضغط Space أو E للهبوط على الكوكب",
+        promptBoard: "اضغط Space أو E للعودة إلى السفينة",
+        promptLoot: "اضغط Space أو E لالتقاط سلاح:",
+        toastLanded: "هبطت على سطح الكوكب! اهزم الزعيم لفتح سلاحه",
+        toastTakeoff: "عدت إلى الفضاء! توجه إلى الكوكب التالي",
+        toastLooted: "تم فتح وتجهيز:",
+        toastPlanetBossDown: "تم القضاء على زعيم الكوكب! سقط صندوق سلاح",
+        toastFinalBoss: "اختفت الكواكب! ظهر الزعيم الأخير الضخم: المدمر الكوني!",
+        finalBossName: "الزعيم الأخير: المدمر الكوني",
+        bossName: "زعيم القطاع",
+        toastVictory: "انتصار أسطوري! لقد هزمت الزعيم الأخير!",
+        w0: "مسدس النبض",
+        w1: "بندقية البلازما",
+        w2: "مدفع الكهرومغناطيس",
+        w3: "رشاش الفراغ"
+      },
+      en: {
+        modeSpace: "SPACE",
+        modePlanet: "ON PLANET",
+        promptLand: "Press Space or E to land on planet",
+        promptBoard: "Press Space or E to board ship",
+        promptLoot: "Press Space or E to loot weapon:",
+        toastLanded: "Landed! Defeat the boss for its weapon",
+        toastTakeoff: "Back in space! Head to the next planet",
+        toastLooted: "Unlocked & equipped:",
+        toastPlanetBossDown: "Planet Boss Defeated! Weapon crate dropped",
+        toastFinalBoss: "All planets cleared! The FINAL TITAN BOSS has arrived!",
+        finalBossName: "FINAL BOSS: Cosmic Destroyer",
+        bossName: "Sector Boss",
+        toastVictory: "LEGENDARY VICTORY! Final Boss Defeated!",
+        w0: "Pulse Blaster",
+        w1: "Plasma Shotgun",
+        w2: "Railgun Sniper",
+        w3: "Void Minigun"
+      }
+    };
+    const t = (k) => (I18N[currentLang] && I18N[currentLang][k]) || k;
+
+    function showToast(msg, cls = "bg-cyan-950/90 border border-cyan-400 text-cyan-100") {
+      const box = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      el.className = `px-4 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-xl backdrop-blur ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3200);
+    }
+
+    // 2. SOUND SYNTHESIZER (Web Audio API)
+    let audioCtx = null;
+    let isMuted = false;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+    const sfx = {
+      playLaser(freq = 520) {
+        if (isMuted) return;
+        try {
+          ensureAudio();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(110, audioCtx.currentTime + 0.09);
+          gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+        } catch (e) {}
+      },
+      playExplosion(big = false) {
+        if (isMuted) return;
+        try {
+          ensureAudio();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(big ? 110 : 180, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(28, audioCtx.currentTime + (big ? 0.45 : 0.2));
+          gain.gain.setValueAtTime(big ? 0.18 : 0.1, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (big ? 0.45 : 0.2));
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(); osc.stop(audioCtx.currentTime + (big ? 0.46 : 0.21));
+        } catch (e) {}
+      },
+      playPickup() {
+        if (isMuted) return;
+        try {
+          ensureAudio();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(480, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(980, audioCtx.currentTime + 0.15);
+          gain.gain.setValueAtTime(0.09, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.16);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(); osc.stop(audioCtx.currentTime + 0.17);
+        } catch (e) {}
+      }
+    };
+
+    // 3. DATA DEFINITIONS
+    const SHIPS = {
+      vanguard: { color: 0x38bdf8, hp: 120, speed: 34, fireRate: 0.16 },
+      interceptor: { color: 0x10b981, hp: 90, speed: 46, fireRate: 0.12 },
+      dreadnought: { color: 0xf59e0b, hp: 170, speed: 26, fireRate: 0.2 }
+    };
+    let selectedShipKey = "vanguard";
+
+    const WEAPON_DEFS = [
+      { id: 0, nameKey: "w0", damage: 22, rate: 0.22, speed: 95, spread: 0.01, pellets: 1, color: 0x38bdf8 },
+      { id: 1, nameKey: "w1", damage: 16, rate: 0.42, speed: 78, spread: 0.14, pellets: 5, color: 0x10b981 },
+      { id: 2, nameKey: "w2", damage: 75, rate: 0.58, speed: 150, spread: 0.0, pellets: 1, color: 0xf59e0b },
+      { id: 3, nameKey: "w3", damage: 20, rate: 0.08, speed: 110, spread: 0.05, pellets: 1, color: 0xc084fc }
+    ];
+    let unlockedWeapons = [0];
+    let equippedWeaponIdx = 0;
+
+    const LANDABLE_PLANETS_DATA = [
+      { id: "rust", name: "قمر الصدأ", color: 0xb45309, beacon: 0xf59e0b, ground: 0x451a03, weaponIdx: 1, pos: new THREE.Vector3(-85, 0, -55) },
+      { id: "plasma", name: "كوكب البلازما", color: 0x059669, beacon: 0x34d399, ground: 0x064e3b, weaponIdx: 2, pos: new THREE.Vector3(85, 0, -65) },
+      { id: "void", name: "كوكب الفراغ", color: 0x7c3aed, beacon: 0xc084fc, ground: 0x2e1065, weaponIdx: 3, pos: new THREE.Vector3(0, 0, -135) }
+    ];
+
+    // 4. THREE.JS SCENE
+    const container = document.getElementById("game-container");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x030712);
+    scene.fog = new THREE.FogExp2(0x050b18, 0.0022);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+    const dirLight = new THREE.DirectionalLight(0xe0f2fe, 1.3);
+    dirLight.position.set(40, 80, 50);
+    scene.add(ambient, dirLight);
+
+    const spaceGroup = new THREE.Group();
+    const planetGroup = new THREE.Group();
+    planetGroup.visible = false;
+    scene.add(spaceGroup, planetGroup);
+
+    // 5. STARFIELD & PLAYER SHIP
+    const starGeo = new THREE.BufferGeometry();
+    const starCount = 1200;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount * 3; i++) {
+      starPos[i] = (Math.random() - 0.5) * 600;
+    }
+    starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+    const starField = new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.9, transparent: true, opacity: 0.85 })
+    );
+    spaceGroup.add(starField);
+
+    const playerShip = new THREE.Group();
+    let engineGlowLeft = null;
+    let engineGlowRight = null;
+    spaceGroup.add(playerShip);
+
+    function buildPlayerShip(shipKey = "vanguard") {
+      while (playerShip.children.length > 0) {
+        playerShip.remove(playerShip.children[0]);
+      }
+      const cfg = SHIPS[shipKey] || SHIPS.vanguard;
+      const hullMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.72, roughness: 0.25 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.28 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: cfg.color, emissive: cfg.color, emissiveIntensity: 0.45, metalness: 0.6 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.8, metalness: 0.95, roughness: 0.1 });
+      const glowMat = new THREE.MeshBasicMaterial({ color: cfg.color });
+
+      // Fuselage & nose cone
+      const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.75, 4.6), hullMat);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 6), accentMat);
+      nose.rotation.x = -Math.PI / 2;
+      nose.position.set(0, 0, -3.3);
+
+      // Cockpit canopy
+      const cockpit = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), glassMat);
+      cockpit.scale.set(0.95, 0.65, 1.8);
+      cockpit.position.set(0, 0.42, -0.7);
+
+      // Swept wings
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 1.9), darkMat);
+      wingL.position.set(-2.0, -0.05, 0.6);
+      wingL.rotation.y = 0.28;
+      const wingR = wingL.clone();
+      wingR.position.x = 2.0;
+      wingR.rotation.y = -0.28;
+
+      // Wingtip cannons
+      const cannonGeo = new THREE.CylinderGeometry(0.08, 0.1, 1.6, 8);
+      const cannonL = new THREE.Mesh(cannonGeo, accentMat);
+      cannonL.rotation.x = Math.PI / 2;
+      cannonL.position.set(-3.1, -0.05, -0.2);
+      const cannonR = cannonL.clone();
+      cannonR.position.x = 3.1;
+
+      // Tail stabilizers
+      const finL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 1.2), accentMat);
+      finL.position.set(-0.9, 0.55, 1.6);
+      finL.rotation.z = 0.25;
+      const finR = finL.clone();
+      finR.position.x = 0.9;
+      finR.rotation.z = -0.25;
+
+      // Twin engine nacelles & thruster glows
+      const thrusterGeo = new THREE.CylinderGeometry(0.32, 0.4, 1.1, 12);
+      const thrL = new THREE.Mesh(thrusterGeo, darkMat);
+      thrL.rotation.x = Math.PI / 2;
+      thrL.position.set(-0.6, -0.05, 2.2);
+      const thrR = thrL.clone();
+      thrR.position.x = 0.6;
+
+      const glowGeo = new THREE.ConeGeometry(0.28, 1.4, 10);
+      engineGlowLeft = new THREE.Mesh(glowGeo, glowMat);
+      engineGlowLeft.rotation.x = Math.PI / 2;
+      engineGlowLeft.position.set(-0.6, -0.05, 3.2);
+      engineGlowRight = engineGlowLeft.clone();
+      engineGlowRight.position.x = 0.6;
+
+      playerShip.add(fuselage, nose, cockpit, wingL, wingR, cannonL, cannonR, finL, finR, thrL, thrR, engineGlowLeft, engineGlowRight);
+    }
+
+    buildPlayerShip(selectedShipKey);
+
+    // 6. LANDABLE PLANETS IN SPACE (REALISTIC PROCEDURAL TEXTURES)
+    function createPlanetTexture(baseHex, accentHex, darkHex) {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 128;
+      const ctx = c.getContext("2d");
+      const base = "#" + baseHex.toString(16).padStart(6, "0");
+      const accent = "#" + accentHex.toString(16).padStart(6, "0");
+      const dark = "#" + darkHex.toString(16).padStart(6, "0");
+
+      const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+      grad.addColorStop(0, dark);
+      grad.addColorStop(0.5, base);
+      grad.addColorStop(1, dark);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Continents / bands / craters
+      for (let i = 0; i < 48; i++) {
+        const x = Math.random() * c.width;
+        const y = Math.random() * c.height;
+        const r = 4 + Math.random() * 18;
+        ctx.fillStyle = i % 3 === 0 ? accent : dark;
+        ctx.globalAlpha = 0.22 + Math.random() * 0.25;
+        ctx.beginPath();
+        ctx.ellipse(x, y, r * 1.4, r * 0.75, Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle atmospheric streaks
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < 12; i++) {
+        ctx.fillRect(Math.random() * c.width, Math.random() * c.height, 25 + Math.random() * 60, 2 + Math.random() * 4);
+      }
+      ctx.globalAlpha = 1;
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      return tex;
+    }
+
+    const landablePlanets = [];
+    const defeatedPlanets = new Set();
+    let finalBossSpawned = false;
+    let planetsCleared = false;
+    let currentPlanetData = LANDABLE_PLANETS_DATA[0];
+
+    LANDABLE_PLANETS_DATA.forEach((pd) => {
+      const pGroup = new THREE.Group();
+      const surfTex = createPlanetTexture(pd.color, pd.beacon, pd.ground);
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(12.8, 48, 48),
+        new THREE.MeshStandardMaterial({
+          map: surfTex,
+          bumpMap: surfTex,
+          bumpScale: 0.45,
+          roughness: 0.82,
+          metalness: 0.12
+        })
+      );
+      const clouds = new THREE.Mesh(
+        new THREE.SphereGeometry(13.35, 32, 32),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, wireframe: false })
+      );
+      const atmosphere = new THREE.Mesh(
+        new THREE.SphereGeometry(14.6, 32, 32),
+        new THREE.MeshBasicMaterial({ color: pd.beacon, transparent: true, opacity: 0.18, side: THREE.BackSide })
+      );
+      const orbRing = new THREE.Mesh(
+        new THREE.RingGeometry(16.2, 20.8, 64),
+        new THREE.MeshBasicMaterial({ color: pd.beacon, side: THREE.DoubleSide, transparent: true, opacity: 0.4 })
+      );
+      orbRing.rotation.x = Math.PI / 2.25;
+      const innerRing = new THREE.Mesh(
+        new THREE.RingGeometry(15.0, 15.6, 64),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.22 })
+      );
+      innerRing.rotation.x = Math.PI / 2.25;
+      const beaconBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 2.2, 32, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: pd.beacon, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
+      );
+      beaconBeam.position.y = 16;
+      pGroup.add(body, clouds, atmosphere, orbRing, innerRing, beaconBeam);
+      pGroup.position.copy(pd.pos);
+      spaceGroup.add(pGroup);
+      landablePlanets.push({ data: pd, mesh: pGroup });
+    });
+
+    // 7. PLANET SURFACE ARENA
+    const planetGround = new THREE.Mesh(
+      new THREE.CircleGeometry(95, 48),
+      new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 })
+    );
+    planetGround.rotation.x = -Math.PI / 2;
+    planetGroup.add(planetGround);
+
+    const parkedShipBeacon = new THREE.Group();
+    const padRing = new THREE.Mesh(new THREE.RingGeometry(3.8, 4.6, 32), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
+    padRing.rotation.x = -Math.PI / 2; padRing.position.y = 0.08;
+    const padLight = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2.0, 12, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25, side: THREE.DoubleSide }));
+    padLight.position.y = 6;
+    parkedShipBeacon.add(padRing, padLight);
+    parkedShipBeacon.position.set(0, 0, 26);
+    planetGroup.add(parkedShipBeacon);
+
+    const playerChar = new THREE.Group();
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.25 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.3 });
+    const visorMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9, metalness: 0.9, roughness: 0.1 });
+    const glowJetMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    // Torso & Chestplate
+    const charBody = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.55, 0.72), armorMat);
+    charBody.position.y = 1.95;
+    const chestCore = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.12), glowJetMat);
+    chestCore.position.set(0, 2.05, 0.38);
+
+    // Shoulder pads
+    const shL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.75), trimMat);
+    shL.position.set(-0.78, 2.45, 0);
+    const shR = shL.clone();
+    shR.position.x = 0.78;
+
+    // Legs & Boots
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.15, 0.5), trimMat);
+    legL.position.set(-0.32, 0.62, 0);
+    const legR = legL.clone();
+    legR.position.x = 0.32;
+    const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.72), armorMat);
+    bootL.position.set(-0.32, 0.14, 0.1);
+    const bootR = bootL.clone();
+    bootR.position.x = 0.32;
+
+    // Arms
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.34), armorMat);
+    armL.position.set(-0.78, 1.75, 0.05);
+    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 0.34), armorMat);
+    armR.position.set(0.78, 1.82, -0.2);
+    armR.rotation.x = Math.PI / 3;
+
+    // Jetpack with twin thrusters
+    const jetpack = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.05, 0.42), trimMat);
+    jetpack.position.set(0, 2.0, -0.5);
+    const thrusterL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.3, 10), glowJetMat);
+    thrusterL.position.set(-0.24, 1.4, -0.5);
+    const thrusterR = thrusterL.clone();
+    thrusterR.position.x = 0.24;
+
+    // Helmet & Visor
+    const charHead = new THREE.Mesh(new THREE.SphereGeometry(0.44, 18, 18), armorMat);
+    charHead.position.y = 3.12;
+    const charVisor = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.26, 0.28), visorMat);
+    charVisor.position.set(0, 3.12, 0.3);
+
+    // Detailed Rifle
+    const charGun = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 1.55), trimMat);
+    charGun.position.set(0.78, 1.82, -0.95);
+    const gunBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 8), glowJetMat);
+    gunBarrel.rotation.x = Math.PI / 2;
+    gunBarrel.position.set(0.78, 1.84, -1.65);
+
+    playerChar.add(
+      charBody, chestCore, shL, shR,
+      legL, legR, bootL, bootR,
+      armL, armR, jetpack, thrusterL, thrusterR,
+      charHead, charVisor, charGun, gunBarrel
+    );
+    planetGroup.add(playerChar);
+
+    // 8. GAME STATE & ENTITIES
+    let gameState = "menu";
+    let playMode = "space";
+    let hp = 120, maxHp = 120, heat = 0, score = 0, wave = 1;
+    let fireCooldown = 0;
+    const keys = {};
+    const mouse = { x: 0, y: 0, down: false };
+    const aimRaycaster = new THREE.Raycaster();
+    const enemies = [], bullets = [], enemyBullets = [], particles = [], weaponCrates = [];
+    let planetBoss = null;
+
+    function spawnExplosion(pos, color = 0xf59e0b, count = 16, scale = 1) {
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.5 * scale, 0.5 * scale, 0.5 * scale), new THREE.MeshBasicMaterial({ color }));
+        m.position.copy(pos);
+        const target = playMode === "planet" ? planetGroup : spaceGroup;
+        target.add(m);
+        particles.push({
+          mesh: m,
+          target,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 28, (Math.random() - 0.5) * 28, (Math.random() - 0.5) * 28),
+          life: 0.6 + Math.random() * 0.4
+        });
+      }
+    }
+
+    function createEnemy(type = "scout") {
+      const group = new THREE.Group();
+      let enemyHp = 35, speed = 12, shootInterval = 2.2, scoreValue = 100;
+      if (type === "scout") {
+        const hull = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.6, 4), new THREE.MeshStandardMaterial({ color: 0x334155, emissive: 0x881337, emissiveIntensity: 0.45, metalness: 0.8 }));
+        hull.rotation.x = Math.PI / 2;
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 1.5), new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xbe123c, emissiveIntensity: 0.6 }));
+        group.add(hull, wing);
+        enemyHp = 30 + wave * 5;
+      } else if (type === "frigate") {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.4, 5.2), new THREE.MeshStandardMaterial({ color: 0x475569, emissive: 0x450a0a, emissiveIntensity: 0.4, metalness: 0.75 }));
+        const turret = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 12), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+        turret.position.set(0, 0.95, 0.5);
+        group.add(body, turret);
+        enemyHp = 80 + wave * 10; speed = 8; shootInterval = 1.65; scoreValue = 250;
+      } else if (type === "finalboss") {
+        const s = 1.9;
+        const hullMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.9, roughness: 0.2 });
+        const armorMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.28 });
+        const glowMat = new THREE.MeshBasicMaterial({ color: 0xc084fc });
+        const coreHull = new THREE.Mesh(new THREE.CylinderGeometry(5.2 * s, 7.2 * s, 4.8 * s, 10), hullMat);
+        const topDome = new THREE.Mesh(new THREE.SphereGeometry(4.2 * s, 20, 14), armorMat);
+        topDome.scale.set(1, 0.55, 1); topDome.position.y = 2.4 * s;
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(8.5 * s, 1.2 * s, 4.2 * s), armorMat);
+        wingL.position.set(-9.5 * s, 0, -0.5 * s); wingL.rotation.z = 0.22;
+        const wingR = wingL.clone();
+        wingR.position.x = 9.5 * s; wingR.rotation.z = -0.22;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(9.6 * s, 0.55 * s, 12, 56), glowMat);
+        ring.rotation.x = Math.PI / 2;
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(2.2 * s, 20, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        eye.position.set(0, 0.4 * s, 5.6 * s);
+        const cannonGeo = new THREE.CylinderGeometry(0.75 * s, 0.95 * s, 4.2 * s, 10);
+        const cannonL = new THREE.Mesh(cannonGeo, hullMat);
+        cannonL.rotation.x = Math.PI / 2; cannonL.position.set(-4.8 * s, -0.5 * s, 5.2 * s);
+        const cannonR = cannonL.clone(); cannonR.position.x = 4.8 * s;
+        group.add(coreHull, topDome, wingL, wingR, ring, eye, cannonL, cannonR);
+        enemyHp = 1800; speed = 7.5; shootInterval = 0.65; scoreValue = 10000;
+      }
+      const angle = Math.random() * Math.PI * 2;
+      const dist = type === "finalboss" ? 95 : 55 + Math.random() * 35;
+      group.position.set(playerShip.position.x + Math.cos(angle) * dist, 0, playerShip.position.z + Math.sin(angle) * dist);
+      spaceGroup.add(group);
+      enemies.push({ mesh: group, type, hp: enemyHp, maxHp: enemyHp, speed, shootInterval, timer: 1 + Math.random(), scoreValue });
+    }
+
+    function spawnWave(w) {
+      const count = Math.min(5, 2 + Math.floor(w / 2));
+      for (let i = 0; i < count; i++) createEnemy(i % 3 === 2 ? "frigate" : "scout");
+    }
+
+    function spawnPlanetBoss(pd) {
+      if (planetBoss) { planetGroup.remove(planetBoss.mesh); planetBoss = null; }
+      const g = new THREE.Group();
+      const armorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: pd.color, emissiveIntensity: 0.4, metalness: 0.82, roughness: 0.28 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.9, roughness: 0.22 });
+      const glowMat = new THREE.MeshBasicMaterial({ color: pd.beacon });
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.2, 4.6, 8), armorMat);
+      torso.position.y = 4.4;
+      const core = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 16), glowMat);
+      core.position.set(0, 4.6, 2.1);
+      const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 2.2), darkMat);
+      shoulderL.position.set(-3.4, 5.8, 0);
+      const shoulderR = shoulderL.clone(); shoulderR.position.x = 3.4;
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.6, 1.2), armorMat);
+      armL.position.set(-3.6, 3.6, 0.4);
+      const armR = armL.clone(); armR.position.x = 3.6;
+      const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 3.4, 10), darkMat);
+      cannon.rotation.x = Math.PI / 2; cannon.position.set(3.6, 3.4, 2.0);
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.4, 1.6), darkMat);
+      legL.position.set(-1.3, 1.2, 0);
+      const legR = legL.clone(); legR.position.x = 1.3;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.6, 1.8), darkMat);
+      head.position.set(0, 7.2, 0);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.3), glowMat);
+      visor.position.set(0, 7.25, 0.85);
+      const crown = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.25, 8, 28), glowMat);
+      crown.rotation.x = Math.PI / 2; crown.position.y = 8.4;
+
+      g.add(torso, core, shoulderL, shoulderR, armL, armR, cannon, legL, legR, head, visor, crown);
+      g.position.set(0, 0, -28);
+      planetGroup.add(g);
+      const bHp = 380 + (defeatedPlanets.size * 160);
+      planetBoss = { mesh: g, hp: bHp, maxHp: bHp, color: pd.beacon, timer: 1.2 };
+    }
+
+    function spawnWeaponCrate(pos, weaponIdx) {
+      const g = new THREE.Group();
+      const box = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 2.2), new THREE.MeshStandardMaterial({ color: WEAPON_DEFS[weaponIdx].color, emissive: WEAPON_DEFS[weaponIdx].color, emissiveIntensity: 0.8 }));
+      box.position.y = 1.6;
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 1.1, 18, 10, 1, true), new THREE.MeshBasicMaterial({ color: WEAPON_DEFS[weaponIdx].color, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+      beam.position.y = 9;
+      g.add(box, beam);
+      g.position.set(pos.x, 0, pos.z);
+      planetGroup.add(g);
+      weaponCrates.push({ mesh: g, weaponIdx });
+    }
+
+    function renderWeaponHUD() {
+      const hud = document.getElementById("weapon-hud");
+      hud.innerHTML = "";
+      if (playMode !== "planet") { hud.classList.add("hidden"); return; }
+      hud.classList.remove("hidden");
+      unlockedWeapons.forEach((wIdx) => {
+        const w = WEAPON_DEFS[wIdx];
+        const btn = document.createElement("button");
+        btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold border transition ${equippedWeaponIdx === wIdx ? "bg-cyan-500/30 border-cyan-300 text-white" : "glass-panel border-slate-600 text-slate-300"}`;
+        btn.textContent = `${wIdx + 1}. ${t(w.nameKey)}`;
+        btn.onclick = () => { equippedWeaponIdx = wIdx; renderWeaponHUD(); };
+        hud.appendChild(btn);
+      });
+    }
+
+    function enterPlanetMode(pd) {
+      currentPlanetData = pd;
+      playMode = "planet";
+      spaceGroup.visible = false;
+      playerShip.visible = false;
+      planetGroup.visible = true;
+      planetGround.material.color.setHex(pd.ground);
+      scene.background = new THREE.Color(pd.ground);
+      scene.fog = new THREE.FogExp2(pd.ground, 0.009);
+      playerChar.position.set(0, 0, 20);
+      weaponCrates.forEach(c => planetGroup.remove(c.mesh));
+      weaponCrates.length = 0;
+      if (!defeatedPlanets.has(pd.id)) {
+        spawnPlanetBoss(pd);
+        showToast(t("toastLanded"), "bg-emerald-950/90 border border-emerald-400 text-emerald-200");
+      }
+      document.getElementById("hud-mode").textContent = t("modePlanet");
+      renderWeaponHUD();
+    }
+
+    function exitPlanetMode() {
+      playMode = "space";
+      planetGroup.visible = false;
+      spaceGroup.visible = true;
+      playerShip.visible = true;
+      scene.background = new THREE.Color(0x030712);
+      scene.fog = new THREE.FogExp2(0x050b18, 0.0022);
+      document.getElementById("hud-mode").textContent = t("modeSpace");
+      document.getElementById("weapon-hud").classList.add("hidden");
+      document.getElementById("boss-hud").classList.add("hidden");
+      showToast(t("toastTakeoff"), "bg-sky-950/90 border border-sky-400 text-sky-200");
+
+      if (defeatedPlanets.size >= LANDABLE_PLANETS_DATA.length && !finalBossSpawned) {
+        finalBossSpawned = true;
+        planetsCleared = true;
+        landablePlanets.forEach(lp => { lp.mesh.visible = false; });
+        enemies.forEach(e => spaceGroup.remove(e.mesh));
+        enemies.length = 0;
+        createEnemy("finalboss");
+        showToast(t("toastFinalBoss"), "bg-rose-950/95 border border-rose-400 text-rose-100");
+        sfx.playExplosion(true);
+      }
+    }
+
+    function handleInteract() {
+      if (playMode === "space") {
+        if (planetsCleared) return false;
+        let closest = null, minD = 36;
+        landablePlanets.forEach(lp => {
+          if (!lp.mesh.visible) return;
+          const d = playerShip.position.distanceTo(lp.mesh.position);
+          if (d < minD) { minD = d; closest = lp.data; }
+        });
+        if (closest) { enterPlanetMode(closest); return true; }
+        return false;
+      } else {
+        for (let i = weaponCrates.length - 1; i >= 0; i--) {
+          const c = weaponCrates[i];
+          if (playerChar.position.distanceTo(c.mesh.position) < 6.5) {
+            if (!unlockedWeapons.includes(c.weaponIdx)) unlockedWeapons.push(c.weaponIdx);
+            equippedWeaponIdx = c.weaponIdx;
+            renderWeaponHUD();
+            sfx.playPickup();
+            showToast(`${t("toastLooted")} ${t(WEAPON_DEFS[c.weaponIdx].nameKey)}`, "bg-amber-950/90 border border-amber-400 text-amber-200");
+            planetGroup.remove(c.mesh);
+            weaponCrates.splice(i, 1);
+            return true;
+          }
+        }
+        if (playerChar.position.distanceTo(parkedShipBeacon.position) < 9.5) {
+          exitPlanetMode();
+          return true;
+        }
+        return false;
+      }
+    }
+
+    function shoot() {
+      if (heat >= 98) return;
+      if (playMode === "space") {
+        const cfg = SHIPS[selectedShipKey];
+        fireCooldown = cfg.fireRate;
+        heat = Math.min(100, heat + 4);
+
+        // حساب النقطة التي يشير إليها مؤشر الفأرة في الفضاء ثلاثي الأبعاد
+        aimRaycaster.setFromCamera(new THREE.Vector2(mouse.x, mouse.y), camera);
+        let aimPoint = aimRaycaster.ray.origin.clone().addScaledVector(aimRaycaster.ray.direction, 120);
+
+        // إذا كان المؤشر قريبًا من أحد الأعداء، نثبت التصويب عليه مباشرة
+        const enemyMeshes = enemies.map(e => e.mesh);
+        if (enemyMeshes.length > 0) {
+          const hits = aimRaycaster.intersectObjects(enemyMeshes, true);
+          if (hits.length > 0) {
+            aimPoint = hits[0].point.clone();
+          }
+        }
+
+        [-1.3, 1.3].forEach(offset => {
+          const spawnPos = playerShip.position.clone().add(new THREE.Vector3(offset, 0, 0).applyQuaternion(playerShip.quaternion));
+          const shotDir = aimPoint.clone().sub(spawnPos).normalize();
+          const b = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 1.8), new THREE.MeshBasicMaterial({ color: cfg.color }));
+          b.position.copy(spawnPos);
+          b.lookAt(aimPoint);
+          spaceGroup.add(b);
+          bullets.push({ mesh: b, vel: shotDir.multiplyScalar(145), dmg: 26, life: 1.5, mode: "space" });
+        });
+        sfx.playLaser(560);
+      } else {
+        const w = WEAPON_DEFS[equippedWeaponIdx];
+        fireCooldown = w.rate;
+        heat = Math.min(100, heat + (w.id === 3 ? 2 : 5));
+        const baseDir = new THREE.Vector3(0, 0, -1).applyQuaternion(playerChar.quaternion);
+        for (let i = 0; i < w.pellets; i++) {
+          const d = baseDir.clone();
+          d.x += (Math.random() - 0.5) * w.spread;
+          d.normalize();
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), new THREE.MeshBasicMaterial({ color: w.color }));
+          b.position.copy(playerChar.position).add(new THREE.Vector3(0, 1.8, 0));
+          planetGroup.add(b);
+          bullets.push({ mesh: b, vel: d.multiplyScalar(w.speed), dmg: w.damage, life: 1.2, mode: "planet" });
+        }
+        sfx.playLaser(w.id === 2 ? 260 : 620);
+      }
+    }
+
+    function drawMinimap() {
+      const box = document.getElementById("minimap-box");
+      if (gameState !== "playing" || playMode !== "space") { box.classList.add("hidden"); return; }
+      box.classList.remove("hidden");
+      const canvas = document.getElementById("minimap-canvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, scale = 0.45;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(56,189,248,0.28)";
+      ctx.lineWidth = 1;
+      [22, 44, 64].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); });
+
+      landablePlanets.forEach(lp => {
+        if (!lp.mesh.visible) return;
+        const px = cx + Math.max(-58, Math.min(58, (lp.mesh.position.x - playerShip.position.x) * scale));
+        const py = cy + Math.max(-58, Math.min(58, (lp.mesh.position.z - playerShip.position.z) * scale));
+        ctx.fillStyle = defeatedPlanets.has(lp.data.id) ? "#64748b" : "#" + lp.data.beacon.toString(16).padStart(6, "0");
+        ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
+      });
+
+      enemies.forEach(e => {
+        const px = cx + Math.max(-60, Math.min(60, (e.mesh.position.x - playerShip.position.x) * scale));
+        const py = cy + Math.max(-60, Math.min(60, (e.mesh.position.z - playerShip.position.z) * scale));
+        ctx.fillStyle = e.type === "finalboss" ? "#c084fc" : "#f43f5e";
+        ctx.beginPath(); ctx.arc(px, py, e.type === "finalboss" ? 6.5 : 3, 0, Math.PI * 2); ctx.fill();
+      });
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath(); ctx.moveTo(cx, cy - 5); ctx.lineTo(cx - 4, cy + 4); ctx.lineTo(cx + 4, cy + 4); ctx.closePath(); ctx.fill();
+    }
+
+    function updateHUD() {
+      document.getElementById("hud-wave").textContent = wave;
+      document.getElementById("hud-score").textContent = score;
+      document.getElementById("hud-planets").textContent = `${defeatedPlanets.size}/${LANDABLE_PLANETS_DATA.length}`;
+      const hpPct = Math.max(0, Math.round((hp / maxHp) * 100));
+      document.getElementById("hud-hp-text").textContent = `${hpPct}%`;
+      document.getElementById("hud-hp-bar").style.width = `${hpPct}%`;
+      const heatPct = Math.round(heat);
+      document.getElementById("hud-heat-text").textContent = `${heatPct}%`;
+      document.getElementById("hud-heat-bar").style.width = `${heatPct}%`;
+      document.getElementById("overheat-flash").style.opacity = heat > 75 ? (heat - 75) / 30 : 0;
+
+      if (playMode === "planet" && planetBoss) {
+        const bp = Math.max(0, Math.round((planetBoss.hp / planetBoss.maxHp) * 100));
+        document.getElementById("boss-name-label").textContent = currentPlanetData.name;
+        document.getElementById("boss-hp-text").textContent = `${bp}%`;
+        document.getElementById("boss-hp-bar").style.width = `${bp}%`;
+        document.getElementById("boss-hud").classList.remove("hidden");
+      } else {
+        const boss = enemies.find(e => e.type === "finalboss");
+        if (boss) {
+          const bp = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
+          document.getElementById("boss-name-label").textContent = t("finalBossName");
+          document.getElementById("boss-hp-text").textContent = `${bp}%`;
+          document.getElementById("boss-hp-bar").style.width = `${bp}%`;
+          document.getElementById("boss-hud").classList.remove("hidden");
+        } else {
+          document.getElementById("boss-hud").classList.add("hidden");
+        }
+      }
+      drawMinimap();
+    }
+
+    function resetGame() {
+      const cfg = SHIPS[selectedShipKey];
+      buildPlayerShip(selectedShipKey);
+      maxHp = cfg.hp; hp = maxHp; heat = 0; score = 0; wave = 1;
+      playMode = "space"; finalBossSpawned = false; planetsCleared = false;
+      defeatedPlanets.clear(); unlockedWeapons = [0]; equippedWeaponIdx = 0;
+      enemies.forEach(e => spaceGroup.remove(e.mesh)); enemies.length = 0;
+      bullets.forEach(b => (b.mode === "planet" ? planetGroup : spaceGroup).remove(b.mesh)); bullets.length = 0;
+      enemyBullets.forEach(b => (b.mode === "planet" ? planetGroup : spaceGroup).remove(b.mesh)); enemyBullets.length = 0;
+      landablePlanets.forEach(lp => { lp.mesh.visible = true; });
+      spaceGroup.visible = true; playerShip.visible = true; planetGroup.visible = false;
+      playerShip.position.set(0, 0, 0); playerShip.rotation.set(0, 0, 0);
+      document.getElementById("gameover-overlay").classList.add("hidden");
+      document.getElementById("start-overlay").classList.add("hidden");
+      document.getElementById("hud-top").classList.remove("hidden");
+      document.getElementById("hud-bottom").classList.remove("hidden");
+      document.getElementById("reticle").classList.remove("hidden");
+      container.classList.remove("cursor-visible");
+      spawnWave(wave);
+      gameState = "playing";
+    }
+
+    function togglePause() {
+      if (gameState === "playing") {
+        gameState = "paused";
+        document.getElementById("pause-overlay").classList.remove("hidden");
+        container.classList.add("cursor-visible");
+      } else if (gameState === "paused") {
+        gameState = "playing";
+        document.getElementById("pause-overlay").classList.add("hidden");
+        container.classList.remove("cursor-visible");
+      }
+    }
+
+    // 9. INPUT EVENTS
+    window.addEventListener("mousemove", (e) => {
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      const r = document.getElementById("reticle");
+      r.style.left = `${e.clientX}px`; r.style.top = `${e.clientY}px`;
+    });
+    window.addEventListener("mousedown", () => { if (gameState === "playing") mouse.down = true; });
+    window.addEventListener("mouseup", () => { mouse.down = false; });
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (e.code === "KeyR" && gameState === "playing") heat = Math.max(0, heat - 45);
+      if ((e.code === "Space" || e.code === "KeyE") && gameState === "playing") handleInteract();
+      if ((e.code === "Escape" || e.code === "KeyP") && (gameState === "playing" || gameState === "paused")) togglePause();
+      if (playMode === "planet") {
+        if (e.code === "Digit1" && unlockedWeapons.includes(0)) { equippedWeaponIdx = 0; renderWeaponHUD(); }
+        if (e.code === "Digit2" && unlockedWeapons.includes(1)) { equippedWeaponIdx = 1; renderWeaponHUD(); }
+        if (e.code === "Digit3" && unlockedWeapons.includes(2)) { equippedWeaponIdx = 2; renderWeaponHUD(); }
+        if (e.code === "Digit4" && unlockedWeapons.includes(3)) { equippedWeaponIdx = 3; renderWeaponHUD(); }
+      }
+    });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // UI BUTTONS
+    document.querySelectorAll(".ship-btn").forEach(btn => {
+      btn.onclick = () => {
+        selectedShipKey = btn.dataset.ship;
+        document.querySelectorAll(".ship-btn").forEach(b => { b.classList.remove("border-cyan-400", "bg-cyan-500/15"); b.classList.add("border-slate-600"); });
+        btn.classList.add("border-cyan-400", "bg-cyan-500/15");
+      };
+    });
+    document.getElementById("btn-start").onclick = () => resetGame();
+    document.getElementById("btn-restart").onclick = () => resetGame();
+    document.getElementById("btn-pause").onclick = () => togglePause();
+    document.getElementById("btn-resume").onclick = () => togglePause();
+    document.getElementById("btn-mute").onclick = (e) => { isMuted = !isMuted; e.target.textContent = isMuted ? "🔇" : "🔊"; };
+    document.getElementById("btn-lang").onclick = (e) => {
+      currentLang = currentLang === "ar" ? "en" : "ar";
+      document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
+      e.target.textContent = currentLang === "ar" ? "EN" : "AR";
+    };
+    document.getElementById("btn-download-app").onclick = () => {
+      try {
+        const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "WreckageHorizon_APM.html";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("تم تحميل نموذج اللعبة: WreckageHorizon_APM.html", "bg-emerald-950/90 border border-emerald-400 text-emerald-200");
+      } catch (err) {
+        showToast("تعذر التحميل التلقائي، احفظ الصفحة عبر Ctrl+S", "bg-rose-950/90 border border-rose-400 text-rose-200");
+      }
+    };
+
+    // 10. MAIN LOOP
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+
+      if (gameState === "playing") {
+        fireCooldown = Math.max(0, fireCooldown - dt);
+        heat = Math.max(0, heat - dt * 22);
+        if (mouse.down && fireCooldown <= 0) shoot();
+
+        const promptEl = document.getElementById("interact-prompt");
+        const promptText = document.getElementById("interact-prompt-text");
+        promptEl.classList.add("hidden");
+
+        if (playMode === "space") {
+          const cfg = SHIPS[selectedShipKey];
+          const boost = (keys["ShiftLeft"] || keys["ShiftRight"]) ? 1.65 : 1.0;
+          const speed = cfg.speed * boost;
+          // Yaw / rotate ship smoothly 360 degrees continuously with mouse or Left/Right arrows
+          if (Math.abs(mouse.x) > 0.08) {
+            playerShip.rotation.y -= mouse.x * 2.2 * dt;
+          }
+          if (keys["ArrowLeft"]) playerShip.rotation.y += 2.2 * dt;
+          if (keys["ArrowRight"]) playerShip.rotation.y -= 2.2 * dt;
+
+          // Move forward/backward relative to ship facing direction
+          const forwardDir = new THREE.Vector3(0, 0, -1).applyQuaternion(playerShip.quaternion);
+          const rightDir = new THREE.Vector3(1, 0, 0).applyQuaternion(playerShip.quaternion);
+          if (keys["KeyW"] || keys["ArrowUp"]) playerShip.position.addScaledVector(forwardDir, speed * dt);
+          if (keys["KeyS"] || keys["ArrowDown"]) playerShip.position.addScaledVector(forwardDir, -speed * dt);
+          if (keys["KeyD"]) playerShip.position.addScaledVector(rightDir, speed * 0.7 * dt);
+
+          // Vertical movement: A = Up, Q = Down
+          if (keys["KeyA"]) playerShip.position.y += speed * 0.75 * dt;
+          if (keys["KeyQ"]) playerShip.position.y -= speed * 0.75 * dt;
+
+          // Banking visual tilt
+          const targetRoll = (keys["ArrowRight"] ? -0.32 : keys["ArrowLeft"] ? 0.32 : -mouse.x * 0.25);
+          playerShip.rotation.z += (targetRoll - playerShip.rotation.z) * 0.12;
+          if (engineGlowLeft) engineGlowLeft.scale.y = boost;
+          if (engineGlowRight) engineGlowRight.scale.y = boost;
+
+          // Dynamic chase camera: ALWAYS stays behind ship and looks forward in ship's direction
+          const camOffset = new THREE.Vector3(0, 11, 24).applyQuaternion(playerShip.quaternion);
+          const desiredCamPos = playerShip.position.clone().add(camOffset);
+          camera.position.lerp(desiredCamPos, 0.1);
+          const lookTarget = playerShip.position.clone().addScaledVector(forwardDir, 22);
+          camera.lookAt(lookTarget);
+
+          if (!planetsCleared) {
+            for (let i = 0; i < landablePlanets.length; i++) {
+              const lp = landablePlanets[i];
+              if (!lp.mesh.visible) continue;
+              lp.mesh.rotation.y += dt * 0.12;
+              if (playerShip.position.distanceTo(lp.mesh.position) < 36) {
+                promptText.textContent = `${t("promptLand")} (${lp.data.name})`;
+                promptEl.classList.remove("hidden");
+                break;
+              }
+            }
+          }
+
+          for (let i = enemies.length - 1; i >= 0; i--) {
+            const e = enemies[i];
+            const toPlayer = playerShip.position.clone().sub(e.mesh.position);
+            const dist = toPlayer.length();
+            e.mesh.lookAt(playerShip.position);
+            if (dist > 22) e.mesh.position.add(toPlayer.normalize().multiplyScalar(e.speed * dt));
+            e.timer -= dt;
+            if (e.timer <= 0) {
+              e.timer = e.shootInterval;
+              const eb = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: e.type === "finalboss" ? 0xc084fc : 0xf43f5e }));
+              eb.position.copy(e.mesh.position);
+              spaceGroup.add(eb);
+              enemyBullets.push({ mesh: eb, vel: playerShip.position.clone().sub(e.mesh.position).normalize().multiplyScalar(48), dmg: e.type === "finalboss" ? 16 : 9, life: 3, mode: "space" });
+            }
+          }
+
+          if (enemies.length === 0) {
+            if (finalBossSpawned) {
+              showToast(t("toastVictory"), "bg-emerald-950/95 border border-emerald-400 text-emerald-200");
+              finalBossSpawned = false;
+            } else {
+              wave++;
+              hp = Math.min(maxHp, hp + 20);
+              spawnWave(wave);
+            }
+          }
+        } else {
+          // PLANET ON-FOOT MODE
+          const speed = (keys["ShiftLeft"] || keys["ShiftRight"]) ? 24 : 16;
+          if (keys["KeyW"] || keys["ArrowUp"]) playerChar.position.z -= speed * dt;
+          if (keys["KeyS"] || keys["ArrowDown"]) playerChar.position.z += speed * dt;
+          if (keys["KeyA"] || keys["ArrowLeft"]) playerChar.position.x -= speed * dt;
+          if (keys["KeyD"] || keys["ArrowRight"]) playerChar.position.x += speed * dt;
+          playerChar.rotation.y = -mouse.x * 2.2;
+          camera.position.lerp(new THREE.Vector3(playerChar.position.x, 14, playerChar.position.z + 20), 0.1);
+          camera.lookAt(playerChar.position);
+
+          if (playerChar.position.distanceTo(parkedShipBeacon.position) < 9.5) {
+            promptText.textContent = t("promptBoard");
+            promptEl.classList.remove("hidden");
+          }
+          weaponCrates.forEach(c => {
+            c.mesh.rotation.y += dt * 1.5;
+            if (playerChar.position.distanceTo(c.mesh.position) < 6.5) {
+              promptText.textContent = `${t("promptLoot")} ${t(WEAPON_DEFS[c.weaponIdx].nameKey)}`;
+              promptEl.classList.remove("hidden");
+            }
+          });
+          if (planetBoss) {
+            const toP = playerChar.position.clone().sub(planetBoss.mesh.position);
+            toP.y = 0;
+            if (toP.length() > 14) planetBoss.mesh.position.add(toP.normalize().multiplyScalar(6.5 * dt));
+            planetBoss.mesh.lookAt(playerChar.position.x, planetBoss.mesh.position.y, playerChar.position.z);
+            planetBoss.timer -= dt;
+            if (planetBoss.timer <= 0) {
+              planetBoss.timer = 1.1;
+              const eb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), new THREE.MeshBasicMaterial({ color: planetBoss.color }));
+              eb.position.copy(planetBoss.mesh.position).add(new THREE.Vector3(0, 3, 0));
+              planetGroup.add(eb);
+              enemyBullets.push({ mesh: eb, vel: playerChar.position.clone().sub(planetBoss.mesh.position).normalize().multiplyScalar(32), dmg: 10, life: 3, mode: "planet" });
+            }
+          }
+        }
+
+        // Update bullets
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          b.mesh.position.addScaledVector(b.vel, dt);
+          b.life -= dt;
+          let hit = false;
+          if (b.mode === "space") {
+            for (let j = enemies.length - 1; j >= 0; j--) {
+              const e = enemies[j];
+              const hitR = e.type === "finalboss" ? 16 : e.type === "frigate" ? 5 : 3.5;
+              if (b.mesh.position.distanceTo(e.mesh.position) < hitR) {
+                e.hp -= b.dmg; hit = true;
+                spawnExplosion(b.mesh.position, 0x38bdf8, 4, 0.5);
+                if (e.hp <= 0) {
+                  score += e.scoreValue;
+                  spawnExplosion(e.mesh.position, 0xf43f5e, 18, 1.1);
+                  sfx.playExplosion(e.type === "finalboss");
+                  spaceGroup.remove(e.mesh); enemies.splice(j, 1);
+                }
+                break;
+              }
+            }
+          } else if (planetBoss && b.mesh.position.distanceTo(planetBoss.mesh.position.clone().add(new THREE.Vector3(0, 3, 0))) < 5.5) {
+            planetBoss.hp -= b.dmg; hit = true;
+            spawnExplosion(b.mesh.position, planetBoss.color, 5, 0.5);
+            if (planetBoss.hp <= 0) {
+              score += 1500;
+              defeatedPlanets.add(currentPlanetData.id);
+              spawnExplosion(planetBoss.mesh.position.clone().add(new THREE.Vector3(0, 3, 0)), planetBoss.color, 35, 1.6);
+              sfx.playExplosion(true);
+              spawnWeaponCrate(planetBoss.mesh.position, currentPlanetData.weaponIdx);
+              planetGroup.remove(planetBoss.mesh); planetBoss = null;
+              showToast(t("toastPlanetBossDown"), "bg-amber-950/90 border border-amber-400 text-amber-200");
+            }
+          }
+          if (hit || b.life <= 0) {
+            (b.mode === "planet" ? planetGroup : spaceGroup).remove(b.mesh);
+            bullets.splice(i, 1);
+          }
+        }
+
+        // Enemy bullets
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+          const eb = enemyBullets[i];
+          eb.mesh.position.addScaledVector(eb.vel, dt);
+          eb.life -= dt;
+          const targetPos = eb.mode === "planet" ? playerChar.position : playerShip.position;
+          if (eb.mesh.position.distanceTo(targetPos) < 2.8) {
+            hp -= eb.dmg;
+            (eb.mode === "planet" ? planetGroup : spaceGroup).remove(eb.mesh);
+            enemyBullets.splice(i, 1);
+            sfx.playExplosion(false);
+            continue;
+          }
+          if (eb.life <= 0) {
+            (eb.mode === "planet" ? planetGroup : spaceGroup).remove(eb.mesh);
+            enemyBullets.splice(i, 1);
+          }
+        }
+
+        // Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.life -= dt;
+          p.mesh.scale.setScalar(Math.max(0.01, p.life));
+          if (p.life <= 0) { p.target.remove(p.mesh); particles.splice(i, 1); }
+        }
+
+        if (hp <= 0) {
+          gameState = "gameover";
+          sfx.playExplosion(true);
+          document.getElementById("go-wave").textContent = wave;
+          document.getElementById("go-score").textContent = score;
+          document.getElementById("gameover-overlay").classList.remove("hidden");
+          document.getElementById("reticle").classList.add("hidden");
+          container.classList.add("cursor-visible");
+        }
+        updateHUD();
+      }
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      const loadBar = document.getElementById("load-bar");
+      const loadPct = document.getElementById("load-pct");
+      const loadStatus = document.getElementById("load-status");
+      const screen = document.getElementById("loading-screen");
+      const steps = [
+        "LOADING APM ENGINE...",
+        "GENERATING PLANETS...",
+        "CALIBRATING WEAPONS...",
+        "READY FOR LAUNCH"
+      ];
+      let p = 0;
+      const timer = setInterval(() => {
+        p = Math.min(100, p + Math.floor(8 + Math.random() * 14));
+        if (loadBar) loadBar.style.width = `${p}%`;
+        if (loadPct) loadPct.textContent = `${p}%`;
+        if (loadStatus) loadStatus.textContent = steps[Math.min(steps.length - 1, Math.floor((p / 100) * steps.length))];
+        if (p >= 100) {
+          clearInterval(timer);
+          setTimeout(() => { if (screen) screen.classList.add("fade-out"); }, 350);
+        }
+      }, 120);
+      animate();
+    };
+  </script>
+
+</body></html>
